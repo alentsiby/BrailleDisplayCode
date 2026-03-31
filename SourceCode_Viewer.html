@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Braille Display - Source Code Viewer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/dart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/cpp.min.js"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; }
+        .code-container { max-height: 75vh; overflow-y: auto; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #282c34; }
+        ::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #718096; }
+    </style>
+    <script>hljs.highlightAll();</script>
+</head>
+<body class="text-slate-800">
+
+<div class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-700 to-blue-500 text-white p-6 shadow-md">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight">Refreshable Braille Display</h1>
+                <p class="text-blue-100 mt-1 text-sm font-medium uppercase tracking-wider">Project Source Code Viewer</p>
+            </div>
+            <div class="bg-blue-800 bg-opacity-30 p-3 rounded-full shadow-inner border border-blue-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white relative left-[2px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                </svg>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto w-full p-6 grid grid-cols-1 lg:grid-cols-5 gap-8">
+        
+        <!-- Sidebar Navigation -->
+        <nav class="lg:col-span-1 flex flex-col space-y-2">
+            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ms-1">Project Modules</h2>
+            <button id="btn-0" onclick="showTab(0)" class="nav-btn text-left px-4 py-3 rounded-lg border-l-4 transition-all duration-200 font-semibold text-sm truncate">ESP32 Firmware</button>
+<button id="btn-1" onclick="showTab(1)" class="nav-btn text-left px-4 py-3 rounded-lg border-l-4 transition-all duration-200 font-semibold text-sm truncate">Braille Converter</button>
+<button id="btn-2" onclick="showTab(2)" class="nav-btn text-left px-4 py-3 rounded-lg border-l-4 transition-all duration-200 font-semibold text-sm truncate">Bluetooth Classic Service</button>
+<button id="btn-3" onclick="showTab(3)" class="nav-btn text-left px-4 py-3 rounded-lg border-l-4 transition-all duration-200 font-semibold text-sm truncate">Bluetooth LE Service</button>
+<button id="btn-4" onclick="showTab(4)" class="nav-btn text-left px-4 py-3 rounded-lg border-l-4 transition-all duration-200 font-semibold text-sm truncate">Main UI (Flutter)</button>
+
+        </nav>
+
+        <!-- Code Viewer Interface -->
+        <section class="lg:col-span-4 bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col overflow-hidden">
+            
+    <div id="content-0" class="tab-content flex flex-col h-full hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="font-mono text-sm text-slate-700 font-bold">esp32_bt_classic.ino</span>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 bg-slate-200 text-slate-600 font-bold rounded uppercase tracking-widest leading-none">cpp</span>
+        </div>
+        <div class="code-container bg-[#282c34] flex-grow">
+            <pre class="m-0"><code class="language-cpp text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">/*
+ * ============================================================
+ *  ESP32 Braille Display Controller
+ *  - Receives pre-converted 6-bit Braille byte patterns
+ *    from the Flutter mobile app via Bluetooth Classic
+ *  - Drives a 74HC595 shift register (active-LOW wiring)
+ *  - Supports multi-character queue with a Next button
+ * ============================================================
+ *
+ *  WIRING SUMMARY
+ *  ─────────────────────────────────────────────────────────
+ *  74HC595 Pin 14 (DS)   ← ESP32 GPIO 23 (Data)
+ *  74HC595 Pin 11 (SHCP) ← ESP32 GPIO 18 (Clock)
+ *  74HC595 Pin 12 (STCP) ← ESP32 GPIO 19 (Latch)
+ *  74HC595 Pin 16 (VCC)  ← 3.3V
+ *  74HC595 Pin  8 (GND)  ← GND
+ *  74HC595 Pin 13 (OE)   ← GND        (always enabled)
+ *  74HC595 Pin 10 (MR)   ← 3.3V       (never reset)
+ *
+ *  Q0(Pin15)→ULN IN6, Q1(Pin1)→ULN IN5, Q2(Pin2)→ULN IN4
+ *  Q3(Pin3)→ULN IN3,  Q4(Pin4)→ULN IN2, Q5(Pin5)→ULN IN1
+ *  Each Solenoid: ULN_output → Solenoid(-)
+ *
+ *  Next  button: GPIO 15 → GND
+ *  Clear button: GPIO  4 → GND
+ * ──────────────────────────────────────────────────────────
+ */
+
+#include &quot;BluetoothSerial.h&quot;
+#include &lt;vector&gt;
+
+#if !defined(CONFIG_BT_ENABLED) || !defined(CONFIG_BLUEDROID_ENABLED)
+  #error Bluetooth Classic is not enabled! Enable it in menuconfig.
+#endif
+
+// ── Configuration ──────────────────────────────────────────
+#define BT_DEVICE_NAME    &quot;ESP32_Braille&quot;
+#define NUM_CELLS         1          // Change to 3 when more cells are added
+#define CLEAR_COMMAND     0xFF       // App sends this byte to clear the queue
+
+// Shift register pins
+#define PIN_DATA          23
+#define PIN_CLOCK         18
+#define PIN_LATCH         19
+
+// Button pins (active LOW, internal pull-up enabled)
+#define PIN_BTN_NEXT      15
+#define PIN_BTN_CLEAR      4
+
+#define DEBOUNCE_MS       50
+#define DOUBLE_TAP_MS     400        // Max time between clicks for double-tap
+#define PULSE_DURATION_MS 100        // How long the solenoid gets powered (in milliseconds)
+// ───────────────────────────────────────────────────────────
+
+BluetoothSerial BT;
+
+std::vector&lt;uint8_t&gt; queue;
+int  displayIndex      = 0;
+bool lastNextState     = HIGH;
+bool lastClearState    = HIGH;
+unsigned long lastNextPressTime = 0;
+
+// ── Shift Register Helpers ─────────────────────────────────
+
+// Reverse the lower 6 bits of an incoming Braille pattern to match 
+// the reversed physical wiring (Q0 -&gt; IN6 ... Q5 -&gt; IN1).
+uint8_t reverse6Bits(uint8_t b) {
+  uint8_t reversed = 0;
+  if (b &amp; 0x01) reversed |= 0x20; // bit 0 -&gt; bit 5
+  if (b &amp; 0x02) reversed |= 0x10; // bit 1 -&gt; bit 4
+  if (b &amp; 0x04) reversed |= 0x08; // bit 2 -&gt; bit 3
+  if (b &amp; 0x08) reversed |= 0x04; // bit 3 -&gt; bit 2
+  if (b &amp; 0x10) reversed |= 0x02; // bit 4 -&gt; bit 1
+  if (b &amp; 0x20) reversed |= 0x01; // bit 5 -&gt; bit 0
+  return reversed;
+}
+
+// Output a single byte to the shift register.
+// Pattern uses bit=1 for dot ON; wiring is active-LOW so we invert.
+void sendToShiftRegister(uint8_t pattern) {
+  digitalWrite(PIN_LATCH, LOW);
+  shiftOut(PIN_DATA, PIN_CLOCK, MSBFIRST, pattern);
+  digitalWrite(PIN_LATCH, HIGH);
+}
+
+// Show blank (all dots OFF) on all cells
+void showBlank() {
+  digitalWrite(PIN_LATCH, LOW);
+  for (int i = 0; i &lt; NUM_CELLS; i++) {
+    shiftOut(PIN_DATA, PIN_CLOCK, MSBFIRST, 0x00); // all LOW = ULN2003 outputs floating (OFF)
+  }
+  digitalWrite(PIN_LATCH, HIGH);
+}
+
+// Refresh display with the current queue position
+void updateDisplay() {
+  if (queue.empty()) {
+    showBlank();
+    return;
+  }
+  // For multi-cell: shift out NUM_CELLS bytes starting from displayIndex
+  digitalWrite(PIN_LATCH, LOW);
+  for (int i = NUM_CELLS - 1; i &gt;= 0; i--) {
+    int idx = displayIndex + i;
+    uint8_t pattern = (idx &lt; (int)queue.size()) ? queue[idx] : 0;
+    
+    // Reverse the bits in software so the right solenoids fire despite the reversed physical wiring!
+    uint8_t physicalPattern = reverse6Bits(pattern);
+    shiftOut(PIN_DATA, PIN_CLOCK, MSBFIRST, physicalPattern);
+  }
+  digitalWrite(PIN_LATCH, HIGH);
+
+  Serial.print(&quot;[Display] index=&quot;);
+  Serial.print(displayIndex);
+  Serial.print(&quot;  pattern=&quot;);
+  if (displayIndex &lt; (int)queue.size())
+    Serial.println(queue[displayIndex], BIN);
+  else
+    Serial.println(0, BIN);
+}
+
+// Startup blink — confirms new firmware is running
+void startupBlink() {
+  for (int i = 0; i &lt; 3; i++) {
+    // All dots ON
+    digitalWrite(PIN_LATCH, LOW);
+    for (int c = 0; c &lt; NUM_CELLS; c++)
+      shiftOut(PIN_DATA, PIN_CLOCK, MSBFIRST, 0xFF); // all HIGH = ULN2003 pulled to GND (ON)
+    digitalWrite(PIN_LATCH, HIGH);
+    delay(PULSE_DURATION_MS); // Use the same pulse duration here
+    showBlank();
+    delay(250);               // Pause between blinks
+  }
+}
+
+// ── Setup ──────────────────────────────────────────────────
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(PIN_DATA,  OUTPUT);
+  pinMode(PIN_CLOCK, OUTPUT);
+  pinMode(PIN_LATCH, OUTPUT);
+  pinMode(PIN_BTN_NEXT,  INPUT_PULLUP);
+  pinMode(PIN_BTN_CLEAR, INPUT_PULLUP);
+
+  showBlank();
+  startupBlink(); // 3 blinks = confirms upload success
+  showBlank();
+
+  BT.begin(BT_DEVICE_NAME);
+  Serial.println(&quot;Bluetooth ready. Device name: &quot; BT_DEVICE_NAME);
+}
+
+// ── Main Loop ──────────────────────────────────────────────
+void loop() {
+
+  // ── 1. Receive Bluetooth bytes ───────────────────────────
+  while (BT.available()) {
+    uint8_t b = (uint8_t)BT.read();
+
+    if (b == CLEAR_COMMAND) {
+      queue.clear();
+      displayIndex = 0;
+      showBlank();
+      Serial.println(&quot;[BT] Queue cleared by app command.&quot;);
+
+    } else {
+      queue.push_back(b);
+      Serial.print(&quot;[BT] Received pattern: &quot;);
+      Serial.println(b, BIN);
+
+      // Auto-show first character as soon as it arrives
+      if (queue.size() == 1) {
+        displayIndex = 0;
+        updateDisplay();
+      }
+    }
+  }
+
+  // ── 2. Next Button ───────────────────────────────────────
+  bool nextState = digitalRead(PIN_BTN_NEXT);
+  if (lastNextState == HIGH &amp;&amp; nextState == LOW) {
+    delay(DEBOUNCE_MS);
+    unsigned long currentPressTime = millis();
+    if (currentPressTime - lastNextPressTime &lt;= DOUBLE_TAP_MS) {
+      // Double tap detected
+      queue.clear();
+      displayIndex = 0;
+      showBlank(); // Blanks display upon clear
+      Serial.println(&quot;[BTN] Double tap detected. Queue cleared.&quot;);
+      lastNextPressTime = 0; // Reset
+    } else {
+      // Single tap detected
+      int nextIndex = displayIndex + NUM_CELLS;
+      if (nextIndex &lt; (int)queue.size()) {
+        displayIndex = nextIndex;
+        updateDisplay();
+      } else {
+        Serial.println(&quot;[BTN] End of queue.&quot;);
+      }
+      lastNextPressTime = currentPressTime;
+    }
+  }
+  lastNextState = nextState;
+
+  // ── 3. Clear Button ──────────────────────────────────────
+  bool clearState = digitalRead(PIN_BTN_CLEAR);
+  if (lastClearState == HIGH &amp;&amp; clearState == LOW) {
+    delay(DEBOUNCE_MS);
+    queue.clear();
+    displayIndex = 0;
+    showBlank();
+    Serial.println(&quot;[BTN] Queue cleared.&quot;);
+  }
+  lastClearState = clearState;
+
+  delay(10);
+}
+</code></pre>
+        </div>
+    </div>
+    
+    <div id="content-1" class="tab-content flex flex-col h-full hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="font-mono text-sm text-slate-700 font-bold">braille_converter.dart</span>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 bg-slate-200 text-slate-600 font-bold rounded uppercase tracking-widest leading-none">dart</span>
+        </div>
+        <div class="code-container bg-[#282c34] flex-grow">
+            <pre class="m-0"><code class="language-dart text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">
+class BrailleConverter {
+  // Mapping characters to 6-dot Braille patterns (bitmask)
+  // Dot 1 = Bit 0 (1)
+  // Dot 2 = Bit 1 (2)
+  // Dot 3 = Bit 2 (4)
+  // Dot 4 = Bit 3 (8)
+  // Dot 5 = Bit 4 (16)
+  // Dot 6 = Bit 5 (32)
+  // This map uses standard North American Braille ASCII code, establishing 
+  // a 1-to-1 mapping representation for all 64 possible 6-dot combinations.
+  static final Map&lt;String, int&gt; _brailleMap = {
+    &#x27; &#x27;: 0,
+    &#x27;!&#x27;: 46,
+    &#x27;&quot;&#x27;: 16,
+    &#x27;#&#x27;: 60,
+    &#x27;\$&#x27;: 43,
+    &#x27;%&#x27;: 41,
+    &#x27;&amp;&#x27;: 47,
+    &#x27;\&#x27;&#x27;: 4,
+    &#x27;(&#x27;: 55,
+    &#x27;)&#x27;: 62,
+    &#x27;*&#x27;: 33,
+    &#x27;+&#x27;: 44,
+    &#x27;,&#x27;: 32,
+    &#x27;-&#x27;: 36,
+    &#x27;.&#x27;: 40,
+    &#x27;/&#x27;: 12,
+    &#x27;0&#x27;: 52,
+    &#x27;1&#x27;: 2,
+    &#x27;2&#x27;: 6,
+    &#x27;3&#x27;: 18,
+    &#x27;4&#x27;: 50,
+    &#x27;5&#x27;: 34,
+    &#x27;6&#x27;: 22,
+    &#x27;7&#x27;: 54,
+    &#x27;8&#x27;: 38,
+    &#x27;9&#x27;: 20,
+    &#x27;:&#x27;: 49,
+    &#x27;;&#x27;: 48,
+    &#x27;&lt;&#x27;: 35,
+    &#x27;=&#x27;: 63,
+    &#x27;&gt;&#x27;: 28,
+    &#x27;?&#x27;: 57,
+    &#x27;@&#x27;: 8,
+    &#x27;a&#x27;: 1,
+    &#x27;b&#x27;: 3,
+    &#x27;c&#x27;: 9,
+    &#x27;d&#x27;: 25,
+    &#x27;e&#x27;: 17,
+    &#x27;f&#x27;: 11,
+    &#x27;g&#x27;: 27,
+    &#x27;h&#x27;: 19,
+    &#x27;i&#x27;: 10,
+    &#x27;j&#x27;: 26,
+    &#x27;k&#x27;: 5,
+    &#x27;l&#x27;: 7,
+    &#x27;m&#x27;: 13,
+    &#x27;n&#x27;: 29,
+    &#x27;o&#x27;: 21,
+    &#x27;p&#x27;: 15,
+    &#x27;q&#x27;: 31,
+    &#x27;r&#x27;: 23,
+    &#x27;s&#x27;: 14,
+    &#x27;t&#x27;: 30,
+    &#x27;u&#x27;: 37,
+    &#x27;v&#x27;: 39,
+    &#x27;w&#x27;: 58,
+    &#x27;x&#x27;: 45,
+    &#x27;y&#x27;: 61,
+    &#x27;z&#x27;: 53,
+    &#x27;[&#x27;: 42,
+    &#x27;\\&#x27;: 51,
+    &#x27;]&#x27;: 59,
+    &#x27;^&#x27;: 24,
+    &#x27;_&#x27;: 56
+  };
+
+  // Helper for Grade 1 Literary Braille numbers
+  static final Map&lt;String, String&gt; _numberMap = {
+    &#x27;1&#x27;: &#x27;a&#x27;,
+    &#x27;2&#x27;: &#x27;b&#x27;,
+    &#x27;3&#x27;: &#x27;c&#x27;,
+    &#x27;4&#x27;: &#x27;d&#x27;,
+    &#x27;5&#x27;: &#x27;e&#x27;,
+    &#x27;6&#x27;: &#x27;f&#x27;,
+    &#x27;7&#x27;: &#x27;g&#x27;,
+    &#x27;8&#x27;: &#x27;h&#x27;,
+    &#x27;9&#x27;: &#x27;i&#x27;,
+    &#x27;0&#x27;: &#x27;j&#x27;,
+  };
+
+  static List&lt;int&gt; convert(String text, {bool useLiteraryBraille = true}) {
+    List&lt;int&gt; result = [];
+    String lowerText = text.toLowerCase();
+
+    // Iterate through characters
+    for (int i = 0; i &lt; text.length; i++) {
+      String char = text[i];
+      String lowerChar = lowerText[i];
+
+      // Literary braille adds explicit number and capital signs.
+      if (useLiteraryBraille) {
+        // Handle numbers
+        if (RegExp(r&#x27;[0-9]&#x27;).hasMatch(char)) {
+          result.add(_brailleMap[&#x27;#&#x27;]!); // Add number sign
+          String mappedChar = _numberMap[char]!;
+          result.add(_brailleMap[mappedChar]!);
+          continue;
+        }
+
+        // Handle capital letters
+        if (char != lowerChar &amp;&amp; RegExp(r&#x27;[A-Z]&#x27;).hasMatch(char)) {
+          result.add(32); // Capital sign (dot 6)
+        }
+      }
+
+      // Append standard mapping
+      if (_brailleMap.containsKey(lowerChar)) {
+        result.add(_brailleMap[lowerChar]!);
+      } else {
+        // Unknown chars treated as space
+        result.add(0);
+      }
+    }
+    return result;
+  }
+}
+</code></pre>
+        </div>
+    </div>
+    
+    <div id="content-2" class="tab-content flex flex-col h-full hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="font-mono text-sm text-slate-700 font-bold">bt_classic_service.dart</span>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 bg-slate-200 text-slate-600 font-bold rounded uppercase tracking-widest leading-none">dart</span>
+        </div>
+        <div class="code-container bg-[#282c34] flex-grow">
+            <pre class="m-0"><code class="language-dart text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">import &#x27;dart:async&#x27;;
+import &#x27;dart:typed_data&#x27;;
+import &#x27;package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart&#x27;;
+
+class BrailleBluetoothService {
+  static final BrailleBluetoothService _instance =
+      BrailleBluetoothService._internal();
+  factory BrailleBluetoothService() =&gt; _instance;
+  BrailleBluetoothService._internal();
+
+  BluetoothConnection? _connection;
+
+  final StreamController&lt;String&gt; _statusController =
+      StreamController&lt;String&gt;.broadcast();
+  Stream&lt;String&gt; get statusStream =&gt; _statusController.stream;
+
+  Future&lt;void&gt; init() async {
+    _statusController.add(&quot;Ready to connect&quot;);
+  }
+
+  Future&lt;List&lt;BluetoothDevice&gt;&gt; getDevices() async {
+    try {
+      return await FlutterBluetoothSerial.instance.getBondedDevices();
+    } catch (e) {
+      _statusController.add(&quot;Error getting devices: $e&quot;);
+      return [];
+    }
+  }
+
+  Future&lt;void&gt; connect(BluetoothDevice device) async {
+    _statusController.add(&quot;Connecting to ${device.name}...&quot;);
+    try {
+      _connection = await BluetoothConnection.toAddress(device.address);
+      _statusController.add(&quot;Connected to ${device.name}&quot;);
+    } catch (e) {
+      _statusController.add(&quot;Connection failed: $e&quot;);
+    }
+  }
+
+  bool get isConnected =&gt; _connection != null &amp;&amp; _connection!.isConnected;
+
+  Future&lt;bool&gt; sendData(List&lt;int&gt; data) async {
+    if (_connection != null &amp;&amp; _connection!.isConnected) {
+      try {
+        _connection!.output.add(Uint8List.fromList(data));
+        await _connection!.output.allSent;
+        _statusController.add(&quot;Data sent&quot;);
+        return true;
+      } catch (e) {
+        _statusController.add(&quot;Send failed: $e&quot;);
+        return false;
+      }
+    } else {
+      _statusController.add(&quot;Not connected&quot;);
+      return false;
+    }
+  }
+
+  Future&lt;void&gt; disconnect() async {
+    await _connection?.close();
+    _connection = null;
+    _statusController.add(&quot;Disconnected&quot;);
+  }
+}
+</code></pre>
+        </div>
+    </div>
+    
+    <div id="content-3" class="tab-content flex flex-col h-full hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="font-mono text-sm text-slate-700 font-bold">ble_service.dart</span>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 bg-slate-200 text-slate-600 font-bold rounded uppercase tracking-widest leading-none">dart</span>
+        </div>
+        <div class="code-container bg-[#282c34] flex-grow">
+            <pre class="m-0"><code class="language-dart text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">import &#x27;dart:async&#x27;;
+import &#x27;package:flutter_blue_plus/flutter_blue_plus.dart&#x27;;
+import &#x27;package:shared_preferences/shared_preferences.dart&#x27;;
+
+class BrailleBleService {
+  static final BrailleBleService _instance = BrailleBleService._internal();
+  factory BrailleBleService() =&gt; _instance;
+  BrailleBleService._internal();
+
+  BluetoothDevice? _connectedDevice;
+  BluetoothCharacteristic? _writeCharacteristic;
+
+  // UUIDs
+  final String SERVICE_UUID = &quot;4fafc201-1fb5-459e-8fcc-c5c9c331914b&quot;;
+  final String CHARACTERISTIC_UUID = &quot;beb5483e-36e1-4688-b7f5-ea07361b26a8&quot;;
+
+  final StreamController&lt;String&gt; _statusController =
+      StreamController&lt;String&gt;.broadcast();
+  Stream&lt;String&gt; get statusStream =&gt; _statusController.stream;
+
+  Future&lt;void&gt; init() async {
+    if (await FlutterBluePlus.isSupported == false) {
+      _statusController.add(&quot;Bluetooth not supported&quot;);
+      return;
+    }
+    // Attempt auto-connect (simplified)
+    // In a real app, we might check bonded devices or start a scan with specific filters
+  }
+
+  Future&lt;void&gt; startScan() async {
+    _statusController.add(&quot;Scanning...&quot;);
+    // Listen to scan results
+    await FlutterBluePlus.startScan(timeout: Duration(seconds: 5));
+  }
+
+  Stream&lt;List&lt;ScanResult&gt;&gt; get scanResults =&gt; FlutterBluePlus.scanResults;
+
+  Future&lt;void&gt; connect(BluetoothDevice device) async {
+    _statusController.add(&quot;Connecting to ${device.platformName}...&quot;);
+    try {
+      await FlutterBluePlus.stopScan();
+      // Delay to ensure scan is fully stopped
+      await Future.delayed(Duration(milliseconds: 500));
+
+      // Connect (flutter_blue_plus 8.x handles its own timeouts)
+      // Note: flutter_blue_plus 2.x requires License.free explicitly
+      await device.connect(license: License.free);
+
+      _connectedDevice = device;
+      _statusController.add(&quot;Connected! Discovering services...&quot;);
+
+      // Discover services with timeout
+      List&lt;BluetoothService&gt; services = await device.discoverServices().timeout(
+        Duration(seconds: 10),
+        onTimeout: () {
+          _statusController.add(&quot;Service discovery timeout&quot;);
+          throw Exception(&quot;Service discovery timeout&quot;);
+        },
+      );
+
+      bool serviceFound = false;
+      // Compare UUIDs in uppercase without dashes for reliability
+      String targetServiceUuid = SERVICE_UUID.toUpperCase().replaceAll(&quot;-&quot;, &quot;&quot;);
+      String targetCharUuid = CHARACTERISTIC_UUID.toUpperCase().replaceAll(
+        &quot;-&quot;,
+        &quot;&quot;,
+      );
+
+      print(&quot;Looking for service: $targetServiceUuid&quot;);
+      print(&quot;Found ${services.length} services:&quot;);
+
+      for (var s in services) {
+        String serviceUuid = s.uuid.toString().toUpperCase().replaceAll(
+          &quot;-&quot;,
+          &quot;&quot;,
+        );
+        print(&quot;  Service: $serviceUuid&quot;);
+
+        if (serviceUuid == targetServiceUuid) {
+          print(&quot;    ✓ Target service found!&quot;);
+          for (var c in s.characteristics) {
+            String charUuid = c.uuid.toString().toUpperCase().replaceAll(
+              &quot;-&quot;,
+              &quot;&quot;,
+            );
+            print(&quot;    Characteristic: $charUuid&quot;);
+            if (charUuid == targetCharUuid) {
+              print(&quot;      ✓ Target characteristic found!&quot;);
+              _writeCharacteristic = c;
+              serviceFound = true;
+              break;
+            }
+          }
+        }
+        if (serviceFound) break;
+      }
+
+      if (serviceFound &amp;&amp; _writeCharacteristic != null) {
+        _statusController.add(&quot;Connected to ${device.platformName}&quot;);
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString(&#x27;last_device_id&#x27;, device.remoteId.str);
+      } else {
+        _statusController.add(&quot;Service/Char not found&quot;);
+        await device.disconnect();
+      }
+    } catch (e) {
+      _statusController.add(&quot;Connection failed: $e&quot;);
+      // Ensure we disconnect on error
+      try {
+        await device.disconnect();
+      } catch (_) {}
+    }
+  }
+
+  bool get isConnected =&gt;
+      _connectedDevice != null &amp;&amp; _writeCharacteristic != null;
+
+  Future&lt;bool&gt; sendData(List&lt;int&gt; data) async {
+    if (_writeCharacteristic != null) {
+      try {
+        await _writeCharacteristic!.write(data);
+        _statusController.add(&quot;Data sent&quot;);
+        return true;
+      } catch (e) {
+        _statusController.add(&quot;Send failed: $e&quot;);
+        return false;
+      }
+    } else {
+      _statusController.add(&quot;Not connected&quot;);
+      return false;
+    }
+  }
+
+  Future&lt;void&gt; disconnect() async {
+    await _connectedDevice?.disconnect();
+    _connectedDevice = null;
+    _writeCharacteristic = null;
+    _statusController.add(&quot;Disconnected&quot;);
+  }
+}
+</code></pre>
+        </div>
+    </div>
+    
+    <div id="content-4" class="tab-content flex flex-col h-full hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="font-mono text-sm text-slate-700 font-bold">main.dart</span>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 bg-slate-200 text-slate-600 font-bold rounded uppercase tracking-widest leading-none">dart</span>
+        </div>
+        <div class="code-container bg-[#282c34] flex-grow">
+            <pre class="m-0"><code class="language-dart text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">import &#x27;dart:io&#x27;;
+import &#x27;package:flutter/material.dart&#x27;;
+import &#x27;package:permission_handler/permission_handler.dart&#x27;;
+import &#x27;package:file_picker/file_picker.dart&#x27;;
+import &#x27;package:syncfusion_flutter_pdf/pdf.dart&#x27;;
+import &#x27;package:flutter_blue_plus/flutter_blue_plus.dart&#x27; as fbp;
+import &#x27;ble_service.dart&#x27;;
+import &#x27;bt_classic_service.dart&#x27;;
+import &#x27;braille_converter.dart&#x27;;
+import &#x27;package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart&#x27; as fbs;
+import &#x27;package:shared_preferences/shared_preferences.dart&#x27;;
+import &#x27;package:speech_to_text/speech_to_text.dart&#x27;;
+import &#x27;package:image_picker/image_picker.dart&#x27;;
+import &#x27;package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart&#x27;;
+
+void main() {
+  runApp(const MyApp());
+}
+
+final ValueNotifier&lt;bool&gt; highContrastNotifier = ValueNotifier(false);
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder&lt;bool&gt;(
+      valueListenable: highContrastNotifier,
+      builder: (context, isHighContrast, child) {
+        return MaterialApp(
+          title: &#x27;Braille Display&#x27;,
+          theme: isHighContrast
+              ? ThemeData.dark(useMaterial3: true).copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    primary: Colors.yellow,
+                    secondary: Colors.cyanAccent,
+                    surface: Colors.black,
+                  ),
+                )
+              : ThemeData(
+                  colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+                  useMaterial3: true,
+                ),
+          home: const BrailleHome(),
+        );
+      },
+    );
+  }
+}
+
+class BrailleHome extends StatefulWidget {
+  const BrailleHome({super.key});
+
+  @override
+  State&lt;BrailleHome&gt; createState() =&gt; _BrailleHomeState();
+}
+
+class _BrailleHomeState extends State&lt;BrailleHome&gt; {
+  final BrailleBluetoothService _btService = BrailleBluetoothService();
+  final BrailleBleService _bleService = BrailleBleService();
+
+  final TextEditingController _textController = TextEditingController();
+  String _status = &quot;Initializing...&quot;;
+  bool _isLoadingPdf = false;
+
+  bool _useBle = false;
+  bool _isConnected = false;
+
+  // Classic Devices
+  List&lt;fbs.BluetoothDevice&gt; _devices = [];
+
+  // BLE Scan Results
+  List&lt;fbp.ScanResult&gt; _bleScanResults = [];
+
+  // Speech to Text
+  final SpeechToText _speechToText = SpeechToText();
+  bool _speechEnabled = false;
+
+  // Image Picker
+  final ImagePicker _picker = ImagePicker();
+
+  // Flow Control
+  final int _chunkSize = 20;
+  List&lt;String&gt; _chunks = [];
+  int _currentChunkIndex = 0;
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestPermissions(); // _initSpeech() is called inside after mic permission granted
+    _btService.init();
+    _bleService.init();
+
+    _btService.statusStream.listen((status) {
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _checkConnection();
+        });
+      }
+    });
+
+    _bleService.statusStream.listen((status) {
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _checkConnection();
+        });
+      }
+    });
+
+    _bleService.scanResults.listen((results) {
+      if (mounted) setState(() =&gt; _bleScanResults = results);
+    });
+
+    _loadPreferences();
+  }
+
+  void _checkConnection() {
+    _isConnected = _useBle ? _bleService.isConnected : _btService.isConnected;
+  }
+
+  Future&lt;void&gt; _loadPreferences() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _useBle = prefs.getBool(&#x27;use_ble&#x27;) ?? false;
+    });
+  }
+
+  Future&lt;void&gt; _toggleBle(bool value) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(&#x27;use_ble&#x27;, value);
+    setState(() {
+      _useBle = value;
+      _checkConnection();
+    });
+    _loadDevices();
+  }
+
+  Future&lt;void&gt; _requestPermissions() async {
+    await [
+      Permission.bluetooth,
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+      Permission.location,
+      Permission.microphone,
+    ].request();
+    await _initSpeech(); // Initialize speech AFTER mic permission is granted
+    _loadDevices();
+  }
+
+  Future&lt;void&gt; _loadDevices() async {
+    if (_useBle) {
+      setState(() =&gt; _status = &quot;Scanning BLE...&quot;);
+      await _bleService.startScan();
+    } else {
+      final devices = await _btService.getDevices();
+      setState(() {
+        _devices = devices;
+        _status = &quot;Found ${devices.length} paired classic devices&quot;;
+      });
+    }
+  }
+
+  void _disconnect() {
+    if (_useBle) {
+      _bleService.disconnect();
+    } else {
+      _btService.disconnect();
+    }
+  }
+
+  Future&lt;void&gt; _initSpeech() async {
+    _speechEnabled = await _speechToText.initialize();
+    setState(() {});
+  }
+
+  void _startListening() async {
+    if (!_speechEnabled) {
+      _initSpeech();
+      setState(() =&gt; _status = &quot;Speech not enabled or permission denied&quot;);
+      return;
+    }
+    await _speechToText.listen(
+      onResult: (result) {
+        setState(() {
+          _textController.text = result.recognizedWords;
+        });
+      },
+    );
+    setState(() {
+      _status = &quot;Listening...&quot;;
+    });
+  }
+
+  void _stopListening() async {
+    await _speechToText.stop();
+    setState(() {
+      _status = &quot;Stopped listening&quot;;
+    });
+  }
+
+  Future&lt;void&gt; _pickImageAndExtractText() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.camera);
+      if (image != null) {
+        setState(() {
+          _isLoadingPdf = true;
+          _status = &quot;Extracting text from Camera...&quot;;
+        });
+
+        final inputImage = InputImage.fromFilePath(image.path);
+        final textRecognizer = TextRecognizer(
+          script: TextRecognitionScript.latin,
+        );
+        final RecognizedText recognizedText = await textRecognizer.processImage(
+          inputImage,
+        );
+
+        await textRecognizer.close();
+
+        setState(() {
+          _textController.text = recognizedText.text;
+          _isLoadingPdf = false;
+          _status = &quot;Text extracted. Ready to send.&quot;;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _isLoadingPdf = false;
+        _status = &quot;Error tracking image text: $e&quot;;
+      });
+      print(&quot;Error extracting image text: $e&quot;);
+    }
+  }
+
+  void _sendText() async {
+    String text = _textController.text;
+    if (text.isNotEmpty) {
+      if (!_isConnected) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(&#x27;Not connected to Braille Display&#x27;)),
+        );
+        return;
+      }
+
+      // Split text into chunks
+      _chunks = [];
+      for (int i = 0; i &lt; text.length; i += _chunkSize) {
+        _chunks.add(
+          text.substring(
+            i,
+            i + _chunkSize &gt; text.length ? text.length : i + _chunkSize,
+          ),
+        );
+      }
+      _currentChunkIndex = 0;
+
+      await _sendCurrentChunk();
+    }
+  }
+
+  Future&lt;void&gt; _sendCurrentChunk() async {
+    if (_chunks.isEmpty || _currentChunkIndex &gt;= _chunks.length) return;
+
+    String chunkText = _chunks[_currentChunkIndex];
+    List&lt;int&gt; braillePatterns = BrailleConverter.convert(chunkText);
+    print(
+      &quot;Sending chunk ${_currentChunkIndex + 1}/${_chunks.length} patterns: $braillePatterns&quot;,
+    );
+
+    bool success = _useBle
+        ? await _bleService.sendData(braillePatterns)
+        : await _btService.sendData(braillePatterns);
+
+    if (success) {
+      if (mounted) {
+        setState(() {
+          _status = &quot;Sent chunk ${_currentChunkIndex + 1} of ${_chunks.length}&quot;;
+        });
+      }
+
+      // If playing, wait a bit and send the next
+      if (_isPlaying) {
+        if (_currentChunkIndex &lt; _chunks.length - 1) {
+          await Future.delayed(const Duration(seconds: 3));
+          _nextChunk();
+        } else {
+          setState(() {
+            _isPlaying = false;
+            _status = &quot;Finished playing all chunks.&quot;;
+          });
+        }
+      }
+    } else {
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text(&#x27;Failed to send data&#x27;)));
+      }
+    }
+  }
+
+  void _nextChunk() {
+    if (_currentChunkIndex &lt; _chunks.length - 1) {
+      setState(() {
+        _currentChunkIndex++;
+      });
+      _sendCurrentChunk();
+    }
+  }
+
+  void _prevChunk() {
+    if (_currentChunkIndex &gt; 0) {
+      setState(() {
+        _currentChunkIndex--;
+      });
+      _sendCurrentChunk();
+    }
+  }
+
+  void _togglePlayPause() {
+    setState(() {
+      _isPlaying = !_isPlaying;
+    });
+    if (_isPlaying) {
+      if (_currentChunkIndex == _chunks.length - 1) {
+        _currentChunkIndex = 0; // restart if at the end
+      }
+      _sendCurrentChunk();
+    }
+  }
+
+  Future&lt;void&gt; _pickAndExtractPdf() async {
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: [&#x27;pdf&#x27;],
+      );
+
+      if (result != null) {
+        setState(() {
+          _isLoadingPdf = true;
+          _status = &quot;Extracting text from PDF...&quot;;
+        });
+
+        File file = File(result.files.single.path!);
+        List&lt;int&gt; bytes = await file.readAsBytes();
+
+        // Load the PDF document
+        final PdfDocument document = PdfDocument(inputBytes: bytes);
+
+        // Extract text
+        final String text = PdfTextExtractor(document).extractText();
+
+        // Dispose the document
+        document.dispose();
+
+        setState(() {
+          _textController.text = text;
+          _isLoadingPdf = false;
+          _status = &quot;Text extracted. Ready to send.&quot;;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _isLoadingPdf = false;
+        _status = &quot;Error extracting PDF: $e&quot;;
+      });
+      print(&quot;Error extracting PDF: $e&quot;);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: Row(
+          children: [
+            const Text(&#x27;Braille Display&#x27;),
+            const SizedBox(width: 8),
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _isConnected ? Colors.green : Colors.red,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.contrast),
+            onPressed: () =&gt;
+                highContrastNotifier.value = !highContrastNotifier.value,
+            tooltip: &#x27;Toggle High Contrast&#x27;,
+          ),
+          if (_isConnected)
+            IconButton(
+              icon: const Icon(Icons.link_off),
+              onPressed: _disconnect,
+              tooltip: &#x27;Disconnect&#x27;,
+            ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // Status
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: Colors.blue),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(_status)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Text input
+            Expanded(
+              child: TextField(
+                controller: _textController,
+                maxLines: null,
+                expands: true,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: const InputDecoration(
+                  labelText: &#x27;Enter or upload text to convert&#x27;,
+                  border: OutlineInputBorder(),
+                  hintText: &#x27;Type something or upload a PDF...&#x27;,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Secondary Buttons row (Camera &amp; Mic)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.camera_alt),
+                  onPressed: _isLoadingPdf ? null : _pickImageAndExtractText,
+                  tooltip: &#x27;Scan text with Camera&#x27;,
+                  color: Colors.blue,
+                ),
+                IconButton(
+                  icon: Icon(
+                    _speechToText.isNotListening ? Icons.mic_off : Icons.mic,
+                  ),
+                  onPressed: _speechToText.isNotListening
+                      ? _startListening
+                      : _stopListening,
+                  tooltip: &#x27;Listen&#x27;,
+                  color: _speechToText.isNotListening
+                      ? Colors.grey
+                      : Colors.red,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Buttons row
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isLoadingPdf ? null : _pickAndExtractPdf,
+                    icon: _isLoadingPdf
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.picture_as_pdf),
+                    label: const Text(&#x27;Upload PDF&#x27;),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _sendText,
+                    icon: const Icon(Icons.send),
+                    label: const Text(&#x27;Send&#x27;),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_chunks.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.skip_previous),
+                      onPressed: _currentChunkIndex &gt; 0 ? _prevChunk : null,
+                      tooltip: &#x27;Previous Chunk&#x27;,
+                    ),
+                    IconButton(
+                      icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                      onPressed: _togglePlayPause,
+                      tooltip: _isPlaying ? &#x27;Pause&#x27; : &#x27;Play&#x27;,
+                      color: Colors.blue,
+                      iconSize: 32,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.skip_next),
+                      onPressed: _currentChunkIndex &lt; _chunks.length - 1
+                          ? _nextChunk
+                          : null,
+                      tooltip: &#x27;Next Chunk&#x27;,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      &#x27;${_currentChunkIndex + 1} / ${_chunks.length}&#x27;,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+
+            // Paired devices
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      &#x27;Devices&#x27;,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      label: &quot;Toggle between Classic Bluetooth and BLE&quot;,
+                      checked: _useBle,
+                      child: Switch(value: _useBle, onChanged: _toggleBle),
+                    ),
+                    Text(
+                      _useBle ? &#x27;BLE&#x27; : &#x27;Classic&#x27;,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: _loadDevices,
+                  tooltip: &#x27;Refresh&#x27;,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Device list
+            Expanded(
+              child: _useBle
+                  ? (_bleScanResults.isEmpty
+                        ? const Center(
+                            child: Text(
+                              &#x27;No BLE devices found.\nPress refresh to scan.&#x27;,
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: _bleScanResults.length,
+                            itemBuilder: (context, index) {
+                              final result = _bleScanResults[index];
+                              return Card(
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.bluetooth_searching,
+                                  ),
+                                  title: Text(
+                                    result.device.platformName.isNotEmpty
+                                        ? result.device.platformName
+                                        : &#x27;Unknown&#x27;,
+                                  ),
+                                  subtitle: Text(result.device.remoteId.str),
+                                  trailing: ElevatedButton(
+                                    onPressed: () =&gt;
+                                        _bleService.connect(result.device),
+                                    child: const Text(&#x27;Connect&#x27;),
+                                  ),
+                                ),
+                              );
+                            },
+                          ))
+                  : (_devices.isEmpty
+                        ? const Center(
+                            child: Text(
+                              &#x27;No paired devices.\nPair &quot;ESP32_Braille&quot; in Settings.&#x27;,
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: _devices.length,
+                            itemBuilder: (context, index) {
+                              final device = _devices[index];
+                              return Card(
+                                child: ListTile(
+                                  leading: const Icon(Icons.bluetooth),
+                                  title: Text(device.name ?? &#x27;Unknown&#x27;),
+                                  subtitle: Text(device.address),
+                                  trailing: ElevatedButton(
+                                    onPressed: () =&gt; _btService.connect(device),
+                                    child: const Text(&#x27;Connect&#x27;),
+                                  ),
+                                ),
+                              );
+                            },
+                          )),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+</code></pre>
+        </div>
+    </div>
+    
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-6 text-center text-sm">
+        <p>&copy; Responsive UI Generator &bull; Compiled for Final Review</p>
+    </footer>
+</div>
+
+<script>
+    function showTab(idx) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+        document.querySelectorAll('.nav-btn').forEach(el => {
+            el.classList.remove('bg-blue-50', 'text-blue-700', 'border-blue-500', 'shadow-sm');
+            el.classList.add('text-slate-600', 'hover:bg-slate-100', 'border-transparent');
+        });
+        
+        document.getElementById('content-' + idx).classList.remove('hidden');
+        let btn = document.getElementById('btn-' + idx);
+        btn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'border-transparent');
+        btn.classList.add('bg-blue-50', 'text-blue-700', 'border-blue-500', 'shadow-sm');
+    }
+    document.addEventListener('DOMContentLoaded', () => { showTab(0); });
+</script>
+</body>
+</html>
