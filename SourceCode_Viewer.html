@@ -64,32 +64,7 @@
         </div>
         <div class="code-container bg-[#282c34] flex-grow">
             <pre class="m-0"><code class="language-cpp text-sm" style="background: transparent; padding: 1.5rem; white-space: pre;">/*
- * ============================================================
- *  ESP32 Braille Display Controller
- *  - Receives pre-converted 6-bit Braille byte patterns
- *    from the Flutter mobile app via Bluetooth Classic
- *  - Drives a 74HC595 shift register (active-LOW wiring)
- *  - Supports multi-character queue with a Next button
- * ============================================================
- *
- *  WIRING SUMMARY
- *  ─────────────────────────────────────────────────────────
- *  74HC595 Pin 14 (DS)   ← ESP32 GPIO 23 (Data)
- *  74HC595 Pin 11 (SHCP) ← ESP32 GPIO 18 (Clock)
- *  74HC595 Pin 12 (STCP) ← ESP32 GPIO 19 (Latch)
- *  74HC595 Pin 16 (VCC)  ← 3.3V
- *  74HC595 Pin  8 (GND)  ← GND
- *  74HC595 Pin 13 (OE)   ← GND        (always enabled)
- *  74HC595 Pin 10 (MR)   ← 3.3V       (never reset)
- *
- *  Q0(Pin15)→ULN IN6, Q1(Pin1)→ULN IN5, Q2(Pin2)→ULN IN4
- *  Q3(Pin3)→ULN IN3,  Q4(Pin4)→ULN IN2, Q5(Pin5)→ULN IN1
- *  Each Solenoid: ULN_output → Solenoid(-)
- *
- *  Next  button: GPIO 15 → GND
- *  Clear button: GPIO  4 → GND
- * ──────────────────────────────────────────────────────────
- */
+
 
 #include &quot;BluetoothSerial.h&quot;
 #include &lt;vector&gt;
